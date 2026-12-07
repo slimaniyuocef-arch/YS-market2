@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سوق الدار | متجر شامل</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf7f0;color:#213d35;font:16px/1.6 system-ui,sans-serif}
+header,main{max-width:1000px;margin:auto;padding:20px}
+header{display:flex;justify-content:space-between;align-items:center}
+header strong{font-size:1.5rem}
+header a{color:inherit}
+.hero{background:#174c40;color:white;border-radius:20px;padding:clamp(20px,5vw,48px)}
+h1{margin:0;font-size:clamp(26px,5vw,44px)}
+.filters,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.filters{margin:24px 0}
+input,select,button{font:inherit;padding:8px 12px;border-radius:9px}
+input,select{background:white;border:1px solid #aab8b1;max-width:100%}
+input{flex:1;min-width:140px}
+button{border:0;background:#175846;color:white;cursor:pointer}
+button:hover{background:#103e32}
+#products{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:14px}
+article,#cart{background:white;border:1px solid #deded3;border-radius:14px;padding:18px}
+article h3{margin:6px 0}
+article small{color:#52695e}
+#cart{margin-top:28px}
+#cart h2{margin-top:0}
+.item{padding:10px 0;border-bottom:1px solid #eee;justify-content:space-between}
+.qty button{min-width:38px}
+</style>
+
+<header>
+  <strong>سوق الدار</strong>
+  <a href="#cart">السلة (<span id="count">0</span>)</a>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>من الهاتف إلى أدوات المطبخ</h1>
+    <p>تصفّح الأقسام واجمع احتياجاتك في طلب واحد.</p>
+  </section>
+
+  <div class="filters">
+    <input id="search" type="search" placeholder="ابحث عن منتج…" aria-label="بحث عن منتج">
+    <select id="category" aria-label="القسم"><option value="">كل الأقسام</option></select>
+  </div>
+
+  <section id="products" aria-label="المنتجات"></section>
+
+  <section id="cart">
+    <h2>سلة التسوق</h2>
+    <div id="lines"></div>
+    <p><strong>مجموع المنتجات: <span id="total">0 دج</span></strong> (دون التوصيل)</p>
+    <button id="order">متابعة الطلب عبر واتساب</button>
+    <p id="notice" role="status"></p>
+  </section>
+</main>
+
+<script>
+const shopPhone = "";
+const catalog = [
+  {id:1,name:"سماعات لاسلكية",cat:"إلكترونيات",price:3500,icon:"🎧"},
+  {id:2,name:"مصباح مكتبي",cat:"إلكترونيات",price:2200,icon:"💡"},
+  {id:3,name:"طقم أكواب",cat:"المنزل والمطبخ",price:1800,icon:"☕"},
+  {id:4,name:"ميزان مطبخ",cat:"المنزل والمطبخ",price:2400,icon:"⚖️"},
+  {id:5,name:"وشاح قطني",cat:"ملابس",price:1200,icon:"🧣"},
+  {id:6,name:"حقيبة مستحضرات",cat:"الجمال والعناية",price:950,icon:"👝"}
+];
+const $ = id => document.getElementById(id);
+const money = n => n.toLocaleString("ar-DZ") + " دج";
+let basket = {};
+try {
+  const saved = JSON.parse(localStorage.getItem("souq-cart") || "{}");
+  for (const p of catalog)
+    if (Number.isSafeInteger(saved?.[p.id]) && saved[p.id] > 0)
+      basket[p.id] = saved[p.id];
+} catch {}
+
+for (const c of new Set(catalog.map(p => p.cat)))
+  $("category").add(new Option(c,c));
+
+function showProducts() {
+  const q = $("search").value.trim();
+  const c = $("category").value;
+  const found = catalog.filter(p => (!c || p.cat === c) && p.name.includes(q));
+  $("products").innerHTML = found.map(p => `<article>
+    <small>${p.icon} ${p.cat}</small><h3>${p.name}</h3>
+    <p>${money(p.price)}</p>
+    <button data-id="${p.id}" data-step="1">أضف إلى السلة</button>
+  </article>`).join("") || "<p>لا توجد نتائج. جرّب كلمة أخرى أو اختر كل الأقسام.</p>";
+}
+
+function selected() { return catalog.filter(p => basket[p.id]); }
+function sum() { return selected().reduce((v,p) => v+p.price*basket[p.id],0); }
+
+function showCart() {
+  $("lines").innerHTML = selected().map(p => `<div class="row item">
+    <span>${p.name} · ${money(p.price*basket[p.id])}</span>
+    <div class="row qty">
+      <button data-id="${p.id}" data-step="-1" aria-label="تقليل كمية ${p.name}">−</button>
+      <span>${basket[p.id]}</span>
+      <button data-id="${p.id}" data-step="1" aria-label="زيادة كمية ${p.name}">+</button>
+    </div></div>`).join("") || "السلة فارغة.";
+  $("count").textContent = selected().reduce((v,p) => v+basket[p.id],0);
+  $("total").textContent = money(sum());
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-id]");
+  if (!b) return;
+  const id = b.dataset.id;
+  basket[id] = Math.max(0,(basket[id] || 0) + Number(b.dataset.step));
+  if (!basket[id]) delete basket[id];
+  try { localStorage.setItem("souq-cart",JSON.stringify(basket)); } catch {}
+  $("notice").textContent = "";
+  showCart();
+});
+
+$("search").oninput = $("category").onchange = showProducts;
+$("order").onclick = () => {
+  if (!selected().length) return $("notice").textContent = "أضف منتجًا أولًا.";
+  if (!/^[1-9]\d{6,14}$/.test(shopPhone))
+    return $("notice").textContent = "هذه نسخة تجريبية. لم يُضف رقم واتساب المتجر بعد.";
+  const text = ["السلام عليكم، أود طلب:",
+    ...selected().map(p => `${p.name} × ${basket[p.id]} — ${money(p.price*basket[p.id])}`),
+    `مجموع المنتجات: ${money(sum())}`,
+    "يرجى تأكيد توفر المنتجات وتكلفة التوصيل."
+  ].join("\n");
+  window.open("https://wa.me/"+shopPhone+"?text="+encodeURIComponent(text),"_blank","noopener");
+};
+showProducts(); showCart();
+</script>
+</html>
