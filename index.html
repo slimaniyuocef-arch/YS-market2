@@ -27,6 +27,9 @@ article small{color:#52695e}
 #cart h2{margin-top:0}
 .item{padding:10px 0;border-bottom:1px solid #eee;justify-content:space-between}
 .qty button{min-width:38px}
+.payment-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0}
+.payment-options label{border:1px solid #deded3;border-radius:9px;padding:8px}
+#customer{width:100%;margin:10px 0}
 </style>
 
 <header>
@@ -51,13 +54,20 @@ article small{color:#52695e}
     <h2>سلة التسوق</h2>
     <div id="lines"></div>
     <p><strong>مجموع المنتجات: <span id="total">0 دج</span></strong> (دون التوصيل)</p>
+    <input id="customer" type="text" placeholder="الاسم ورقم الهاتف وعنوان التوصيل" aria-label="بيانات العميل">
+    <div class="payment-options" aria-label="طريقة الدفع">
+      <label><input type="radio" name="payment" value="الدفع عند الاستلام" checked> الدفع عند الاستلام</label>
+      <label><input type="radio" name="payment" value="الدفع الإلكتروني"> الدفع الإلكتروني</label>
+      <label><input type="radio" name="payment" value="تحويل بنكي"> تحويل بنكي</label>
+      <label><input type="radio" name="payment" value="البريد والباريديموب"> البريد / الباريديموب</label>
+    </div>
     <button id="order">متابعة الطلب عبر واتساب</button>
     <p id="notice" role="status"></p>
   </section>
 </main>
 
 <script>
-const shopPhone = "";
+const shopPhone = "213553755887";
 const catalog = [
   {id:1,name:"سماعات لاسلكية",cat:"إلكترونيات",price:3500,icon:"🎧"},
   {id:2,name:"مصباح مكتبي",cat:"إلكترونيات",price:2200,icon:"💡"},
@@ -119,11 +129,14 @@ document.addEventListener("click", e => {
 $("search").oninput = $("category").onchange = showProducts;
 $("order").onclick = () => {
   if (!selected().length) return $("notice").textContent = "أضف منتجًا أولًا.";
-  if (!/^[1-9]\d{6,14}$/.test(shopPhone))
-    return $("notice").textContent = "هذه نسخة تجريبية. لم يُضف رقم واتساب المتجر بعد.";
-  const text = ["السلام عليكم، أود طلب:",
+  const customer = $("customer").value.trim();
+  if (!customer) return $("notice").textContent = "أدخل الاسم ورقم الهاتف وعنوان التوصيل.";
+  const payment = document.querySelector('input[name="payment"]:checked').value;
+  const text = ["السلام عليكم، أود تقديم طلب:",
+    "بياناتي: " + customer,
     ...selected().map(p => `${p.name} × ${basket[p.id]} — ${money(p.price*basket[p.id])}`),
     `مجموع المنتجات: ${money(sum())}`,
+    `طريقة الدفع المفضلة: ${payment}`,
     "يرجى تأكيد توفر المنتجات وتكلفة التوصيل."
   ].join("\n");
   window.open("https://wa.me/"+shopPhone+"?text="+encodeURIComponent(text),"_blank","noopener");
